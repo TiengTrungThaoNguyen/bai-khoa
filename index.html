@@ -152,6 +152,27 @@ body.locked .tabs,body.locked #ctl,body.locked #app{display:none}
 .paper{border:1px solid var(--line);border-radius:16px;padding:clamp(18px,3vw,34px);margin-bottom:18px;background:var(--bg)}
 .ptop{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:6px;color:var(--mut);font-size:14px}
 .pass{margin:0;font-size:clamp(21px,2.5vw,27px);line-height:2.35}
+.pass+.pass{margin-top:.5em}
+.dlg{display:flex;flex-direction:column;gap:16px}
+.dl{display:flex;align-items:flex-start;gap:12px;max-width:88%}
+.dl.r{flex-direction:row-reverse;align-self:flex-end}
+.dl .av{flex:none;padding-top:22px}
+.avi{width:52px;height:52px;border-radius:50%;overflow:hidden;background:#fff;display:flex;align-items:center;justify-content:center;border:3px solid var(--cc);box-shadow:0 2px 6px rgba(0,0,0,.12)}
+.avi img{width:100%;height:100%;object-fit:cover;display:block}
+.avi span{font-size:22px;font-weight:700;color:var(--cc)}
+.bw{min-width:0;display:flex;flex-direction:column}
+.dl.r .bw{align-items:flex-end}
+.nm{font-size:14px;font-weight:700;color:var(--cc);margin:0 10px 4px}
+.bub{position:relative;background:var(--cb);border:1.5px solid var(--cc);border-radius:18px;padding:6px 18px}
+.dl.l .bub{border-top-left-radius:4px}
+.dl.r .bub{border-top-right-radius:4px}
+.bub::before{content:"";position:absolute;top:10px;width:12px;height:12px;background:var(--cb);border:1.5px solid var(--cc);transform:rotate(45deg)}
+.dl.l .bub::before{left:-7px;border-right:0;border-top:0}
+.dl.r .bub::before{right:-7px;border-left:0;border-bottom:0}
+.c0{--cc:#1f6b3a;--cb:#eaf5ee}.c1{--cc:#c27a00;--cb:#fff4dc}.c2{--cc:#2a62a8;--cb:#e9f1fb}
+.c3{--cc:#b0465a;--cb:#fcecef}.c4{--cc:#6a4fb0;--cb:#f1edfb}.c5{--cc:#2f8a8a;--cb:#e6f5f5}
+.dl-x{margin:0 64px;font-style:italic;color:var(--mut)}
+@media (max-width:560px){.dl{max-width:100%;gap:8px}.dl .av{padding-top:20px}.avi{width:40px;height:40px}.bub{padding:4px 12px}.dl-x{margin:0 12px}}
 rt{font-family:"Be Vietnam Pro",sans-serif;font-size:.42em;color:var(--mut);letter-spacing:0}
 .nopy rt{display:none}
 .nopy .pass{line-height:1.9}
@@ -732,7 +753,18 @@ function quiz(l,a){
   return h+`<div class="acts"><button class="btn pri" data-act="check" data-k="q">Kiểm tra</button>${done?`<span class="score">Đúng ${r}/${qs.length}</span><button class="btn" data-act="save">Nộp bài</button>`:''}<span class="sv" id="svq"></span></div>`;
 }
 function glossTable(l){if(!l.gloss.length)return '';const tx=(l.dir==='zv'?l.sents.map(x=>x.s).join(''):l.sents.map(x=>x.m).join(''))+l.skim.concat(l.detail).map(q=>q[0]+q[1].join('')).join('');const pos=g=>{const i=tx.indexOf(g[0].split('…')[0]);return i<0?1e9:i;};const G=l.gloss.slice().sort((a,b)=>pos(a)-pos(b));return `<div class="scroll"><table class="gl"><thead><tr><th>Từ</th><th>Pinyin</th><th>Nghĩa</th></tr></thead><tbody>${G.map(g=>`<tr><td class="zh">${esc(g[0])}</td><td>${esc(g[1]||pyw(g[0]))}</td><td>${esc(g[2])}</td></tr>`).join('')}</tbody></table></div>`;}
-function readerHTML(l){const zv=l.dir==='zv',src=l.sents.map(x=>x.s).join(zv?'':' ');return `<div class="paper"><p class="${zv?'zh pass':'vbig'}">${zv?zhHTML(src,l.gloss):esc(src)}</p></div>`;}
+// ẢNH NHÂN VẬT: lấy từ LDD_CONFIG.NHAN_VAT (tên → link ảnh), nếu không có thì thử file nhanvat/<tên>.png, .jpg trên GitHub; không có ảnh thì hiện chữ cuối của tên.
+const NV=(window.LDD_CONFIG&&window.LDD_CONFIG.NHAN_VAT)||{};
+function nvSrc(n){const v=String(NV[n]||'').trim();if(!v)return 'nhanvat/'+encodeURIComponent(n)+'.png';const id=/drive\.google|docs\.google/.test(v)?driveId(v):'';return id?`https://drive.google.com/thumbnail?id=${encodeURIComponent(id)}&sz=w300`:v;}
+function nvErr(img){const s=img.getAttribute('src')||'';if(/\.png$/.test(s)&&s.startsWith('nhanvat/')){img.src=s.replace(/\.png$/,'.jpg');return;}const sp=document.createElement('span');sp.textContent=img.dataset.n||'';img.replaceWith(sp);}
+const DLRE=/^([^：:\s，。！？]{1,10})[：:]\s*(.+)$/;
+function zhBlock(src,gl){const L=String(src).split(/\r?\n/).map(s=>s.trim()).filter(Boolean);
+  const isDlg=L.length>=2&&L.filter(x=>DLRE.test(x)).length>=L.length*0.6;
+  if(!isDlg)return L.map(x=>`<p class="zh pass">${zhHTML(x,gl)}</p>`).join('');
+  const who=[];L.forEach(x=>{const m=x.match(DLRE);if(m&&!who.includes(m[1]))who.push(m[1]);});
+  return '<div class="dlg">'+L.map(x=>{const m=x.match(DLRE);if(!m)return `<p class="zh pass dl-x">${zhHTML(x,gl)}</p>`;const n=m[1],i=who.indexOf(n);
+    return `<div class="dl ${i%2?'r':'l'} c${i%6}"><div class="av"><span class="avi"><img src="${esc(nvSrc(n))}" alt="" data-n="${esc(n.slice(-1))}" onerror="nvErr(this)"></span></div><div class="bw"><b class="nm">${esc(n)}</b><p class="zh pass bub">${zhHTML(m[2],gl)}</p></div></div>`;}).join('')+'</div>';}
+function readerHTML(l){const zv=l.dir==='zv',src=l.sents.map(x=>x.s).join(zv?'\n':' ');return `<div class="paper">${zv?zhBlock(src,l.gloss):`<p class="vbig">${esc(src)}</p>`}</div>`;}
 function qHTML(l,a){return `<p class="mut">Chọn đáp án rồi bấm Kiểm tra. Bấm vào từ để xem nghĩa.</p>${quiz(l,a)}`;}
 function trHTML(l,a){
   const zv=l.dir==='zv',codes=zv?ZVC:VZC,w=a.wai,modAll=l.sents.map(x=>x.m).join(zv?' ':'');
